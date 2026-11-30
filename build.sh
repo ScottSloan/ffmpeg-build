@@ -181,19 +181,19 @@ GIT_COMMIT=${GIT_COMMIT:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unk
 if [ -n "${RELEASE_TAG:-}" ]; then
     SOURCE_URL=$REPO_URL/releases/tag/$RELEASE_TAG
 else
-    SOURCE_URL="$REPO_URL/tree/$GIT_COMMIT（非正式构建，源码包见 versions.env 中的地址）"
+    SOURCE_URL="$REPO_URL/tree/${GIT_COMMIT}（非正式构建，源码包见 versions.env 中的地址）"
 fi
 
 if [ "$PLATFORM" = macos ]; then
     zlib_line="- zlib：使用 macOS 系统自带的 /usr/lib/libz（系统库，不随本产物分发）"
 else
-    zlib_line="- zlib $ZLIB_VERSION（Zlib 许可，见 LICENSE.zlib），静态链接"
+    zlib_line="- zlib ${ZLIB_VERSION}（Zlib 许可，见 LICENSE.zlib），静态链接"
 fi
 
 cat > "$STAGE/LICENSE.md" <<EOF
 # 许可证 / License
 
-本目录中的 \`ffmpeg\`、\`ffprobe\` 由 $REPO_URL 构建，基于 FFmpeg $FFMPEG_VERSION。
+本目录中的 \`ffmpeg\`、\`ffprobe\` 由 $REPO_URL 构建，基于 FFmpeg ${FFMPEG_VERSION}。
 
 构建时启用了 \`--enable-gpl\`，没有启用 \`--enable-version3\` 和 \`--enable-nonfree\`，
 因此本产物整体按 **GNU 通用公共许可证第 2 版或（由你选择）任何更新的版本**
@@ -201,7 +201,7 @@ cat > "$STAGE/LICENSE.md" <<EOF
 
 静态链接的第三方库：
 
-- libmp3lame $LAME_VERSION（GNU LGPL 第 2 版或更新版本，见 \`COPYING.LAME\`）
+- libmp3lame ${LAME_VERSION}（GNU LGPL 第 2 版或更新版本，见 \`COPYING.LAME\`）
 $zlib_line
 
 ## 对应源码 / Corresponding source
@@ -264,7 +264,7 @@ CONFIGURATION=$(sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' "$FF/con
 
 cp "$STAGE/BUILDINFO.json" "$DIST/BUILDINFO-$TARGET.json"
 {
-    echo "# FFmpeg $FFMPEG_VERSION configure 参数（$TARGET）"
+    echo "# FFmpeg $FFMPEG_VERSION configure 参数（${TARGET}）"
     printf '%s\n' "${CONFIGURE_ARGS[@]}"
 } > "$DIST/configure-$TARGET.txt"
 

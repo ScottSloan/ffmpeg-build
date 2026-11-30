@@ -66,8 +66,8 @@ status=$(gpg --homedir "$gnupg" --batch --status-fd 1 --verify "$ffmpeg_tar.asc"
 echo "$status" | grep -q '^\[GNUPG:\] GOODSIG ' || die "FFmpeg 源码包的 GPG 签名无效"
 # VALIDSIG 行的最后一个字段是签名者主密钥的指纹
 signer=$(echo "$status" | awk '$2 == "VALIDSIG" { print $NF }')
-[ "$signer" = "$FFMPEG_GPG_FINGERPRINT" ] || die "FFmpeg 源码包的签名者指纹不符：期望 $FFMPEG_GPG_FINGERPRINT，实际 ${signer:-无}"
-log "ffmpeg-$FFMPEG_VERSION.tar.xz GPG 签名校验通过（$signer）"
+[ "$signer" = "$FFMPEG_GPG_FINGERPRINT" ] || die "FFmpeg 源码包的签名者指纹不符：期望 ${FFMPEG_GPG_FINGERPRINT}，实际 ${signer:-无}"
+log "ffmpeg-$FFMPEG_VERSION.tar.xz GPG 签名校验通过（${signer}）"
 
 check_sha256 "$ffmpeg_tar" "$FFMPEG_SHA256"
 check_sha256 "$DEST/zlib-$ZLIB_VERSION.tar.gz" "$ZLIB_SHA256"

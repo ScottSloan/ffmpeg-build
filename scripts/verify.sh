@@ -27,7 +27,7 @@ case "$TARGET" in
             f=$DIR/$bin
             [ -f "$f" ] || { fail "缺少 $bin"; continue; }
             format=$("$HOST-objdump" -f "$f" | awk '/file format/ {print $NF}')
-            [ "$format" = pei-x86-64 ] && ok "$bin 格式 $format" || fail "$bin 格式是 $format，应为 pei-x86-64"
+            [ "$format" = pei-x86-64 ] && ok "$bin 格式 $format" || fail "$bin 格式是 ${format}，应为 pei-x86-64"
             dlls=$("$HOST-objdump" -p "$f" | awk '/DLL Name/ {print $3}')
             echo "  $bin 依赖：$(echo $dlls)"
             bad=$(echo "$dlls" | grep -viE "$allowed" || true)
@@ -45,7 +45,7 @@ case "$TARGET" in
             [ -f "$f" ] || { fail "缺少 $bin"; continue; }
             echo "  $(file -b "$f")"
             actual=$(readelf -hW "$f" | sed -n 's/^ *Machine: *//p')
-            [ "$actual" = "$machine" ] && ok "$bin 架构 $actual" || fail "$bin 架构是 $actual，应为 $machine"
+            [ "$actual" = "$machine" ] && ok "$bin 架构 $actual" || fail "$bin 架构是 ${actual}，应为 $machine"
             # 先完整读出再匹配：pipefail 下 grep -q 提前退出会让 readelf 收到 SIGPIPE，结果反而被当成"没有"
             headers=$(readelf -lW "$f")
             if echo "$headers" | grep -q 'INTERP'; then fail "$bin 有动态链接器（INTERP），不是全静态"; else ok "$bin 没有 INTERP"; fi
@@ -63,7 +63,7 @@ case "$TARGET" in
             f=$DIR/$bin
             [ -f "$f" ] || { fail "缺少 $bin"; continue; }
             archs=$(lipo -archs "$f")
-            [ "$archs" = "$arch" ] && ok "$bin 架构 $archs" || fail "$bin 架构是 $archs，应为 $arch"
+            [ "$archs" = "$arch" ] && ok "$bin 架构 $archs" || fail "$bin 架构是 ${archs}，应为 $arch"
             libs=$(otool -L "$f" | tail -n +2 | awk '{print $1}')
             echo "  $bin 依赖：$(echo $libs)"
             bad=$(echo "$libs" | grep -vE '^(/usr/lib/|/System/)' || true)

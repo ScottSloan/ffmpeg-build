@@ -41,7 +41,7 @@ echo "$version" | sed -n 1p | grep -q "^ffmpeg version $FFMPEG_VERSION " \
     && ok "ffmpeg 版本 $FFMPEG_VERSION" || fail "ffmpeg 版本不是 $FFMPEG_VERSION"
 probe_version=$("$FFPROBE" -hide_banner -version | tr -d '\r' | sed -n 1p)
 echo "$probe_version" | grep -q "^ffprobe version $FFMPEG_VERSION " \
-    && ok "ffprobe -version 可以运行（$FFMPEG_VERSION）" || fail "ffprobe -version 异常：$probe_version"
+    && ok "ffprobe -version 可以运行（${FFMPEG_VERSION}）" || fail "ffprobe -version 异常：$probe_version"
 
 if [ -f "$BIN/BUILDINFO.json" ]; then
     expected=$(tr -d '\r' < "$BIN/BUILDINFO.json" | jq -r .configuration)

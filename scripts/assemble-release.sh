@@ -81,7 +81,7 @@ tag=$(jq -r .tag "$OUT/buildinfo.json")
     echo "## 许可证与源码"
     echo
     echo "以 \`--enable-gpl\` 构建（未启用 version3 / nonfree），整体按 **GPL-2.0-or-later** 分发，全文见 \`COPYING.GPLv2\`。"
-    echo "静态链接 libmp3lame $LAME_VERSION（LGPL-2.0-or-later）；Windows 与 Linux 还静态链接了 zlib $ZLIB_VERSION（Zlib），macOS 使用系统的 libz。"
+    echo "静态链接 libmp3lame ${LAME_VERSION}（LGPL-2.0-or-later）；Windows 与 Linux 还静态链接了 zlib ${ZLIB_VERSION}（Zlib），macOS 使用系统的 libz。"
     echo
     echo "完整的对应源码就附在本 Release 中，未打任何补丁："
     echo

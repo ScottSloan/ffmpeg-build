@@ -1,0 +1,31 @@
+# 各平台共用的 FFmpeg configure 参数，每行一个，原样传给 configure（不经过 shell 展开）。
+# 以 # 开头的行和空行会被忽略。平台相关的参数（交叉编译、-static、路径）在 build.sh 中追加。
+#
+# 新增组件时同时更新 components.txt。--enable-<类别>=a,b 中的每个名字都会在 configure 之后
+# 逐个对照 config_components.h 检查：configure 遇到不存在的名字只会悄悄忽略。
+
+--disable-doc
+--disable-shared
+--enable-static
+--disable-everything
+--disable-programs
+--enable-ffmpeg
+--enable-ffprobe
+--disable-network
+--disable-avdevice
+--disable-autodetect
+--disable-avx512
+--enable-gpl
+
+--enable-demuxer=concat,ffmetadata,mov,flv,mp3,flac,eac3,matroska,image2,ass
+--enable-muxer=mp4,ipod,flv,mp3,flac,eac3,matroska
+--enable-decoder=h264,hevc,av1,aac,flac,eac3,ac3,mjpeg,png,webp,ass
+--enable-encoder=libmp3lame,flac,mjpeg,png,ass
+--enable-parser=mjpeg,h264,hevc,av1,aac,flac,ac3
+--enable-bsf=h264_mp4toannexb
+--enable-filter=scale,format,null,copy,aresample,aformat,anull
+--enable-protocol=file,concat,pipe
+--enable-swscale
+
+--enable-zlib
+--enable-libmp3lame

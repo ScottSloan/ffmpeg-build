@@ -1,214 +1,211 @@
 name: Build FFmpeg
 
+# 手动触发：完整构建与检查，最后在 release-preview artifact 中给出 Release 的全部附件，不发布
+# 推送 v* tag：同样的流程，最后创建草稿 Release（检查后在 GitHub 上手动发布）
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
 jobs:
-  macos-build:
+  sources:
+    # 只在这里下载并校验一次源码（GPG + 固定 SHA-256），各平台用同一份
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: fetch and verify sources
+        run: ./scripts/fetch-sources.sh sources
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sources
+          path: sources/
+          if-no-files-found: error
+
+  fixtures:
+    # 功能冒烟用的输入，由 Ubuntu 自带的完整版 ffmpeg 生成，与被测产物无关
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -version | sed -n 1p
+
+      - name: make fixtures
+        run: ./scripts/make-fixtures.sh fixtures
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fixtures
+          path: fixtures/
+          if-no-files-found: error
+
+  build:
+    needs: sources
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
+          # 在 Linux 上用 mingw-w64 交叉编译。本地 MSYS2 的 bash/make 走 Cygwin 的 fork 模拟，
+          # configure 要起几千个小进程，慢的是这一层而不是 gcc
+          - target: x86_64-pc-windows-msvc
+            os: ubuntu-24.04
+          - target: x86_64-apple-darwin
             os: macos-15-intel
-
-          - arch: aarch64
-            os: macos-latest
+          - target: aarch64-apple-darwin
+            os: macos-15
+          # Linux 在 Alpine 容器中做 musl 全静态构建（build.sh 内部调用 docker run；
+          # arm64 runner 不支持在 Alpine 的 job 容器里运行 JavaScript action，所以不用 container:）
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
 
     steps:
       - uses: actions/checkout@v6
 
-      - name: install nasm
-        if: matrix.arch == 'x86_64'
+      - uses: actions/download-artifact@v8
+        with:
+          name: sources
+          path: sources
+
+      - name: install toolchain (windows)
+        if: contains(matrix.target, 'windows')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64 nasm make zip
+          x86_64-w64-mingw32-gcc --version | sed -n 1p
+
+      - name: install toolchain (macos)
+        if: matrix.target == 'x86_64-apple-darwin'
         run: |
           brew install nasm
           nasm -v
 
-      - name: build libmp3lame
-        run: |
-          tar -xzf lame-3.100.tar.gz
-          cd lame-3.100
+      - name: build
+        run: ./build.sh ${{ matrix.target }}
 
-          export MACOSX_DEPLOYMENT_TARGET=12.0
+      - name: verify (static)
+        run: ./scripts/verify.sh ${{ matrix.target }}
 
-          OPT_CFLAGS="-O3 -fomit-frame-pointer -pipe"
-
-          ./configure \
-            --prefix=/usr/local/opt/lame-3.100 \
-            --disable-shared \
-            --disable-frontend \
-            --enable-static \
-            CFLAGS="${OPT_CFLAGS}"
-
-          grep -m1 '^CFLAGS' libmp3lame/Makefile
-
-          make -j$(sysctl -n hw.ncpu)
-          sudo make install
-
-      - name: build ffmpeg
-        run: |
-          wget https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz
-
-          tar -xf ffmpeg-9.0.1.tar.xz
-          cd ffmpeg-9.0.1
-
-          export MACOSX_DEPLOYMENT_TARGET=12.0
-
-          ./configure \
-            --prefix=/usr/local/opt/ffmpeg \
-            --disable-doc \
-            --disable-shared \
-            --disable-everything \
-            --disable-programs \
-            --disable-network \
-            --disable-avdevice \
-            --disable-autodetect \
-            --disable-avx512 \
-            --enable-demuxer='concat,ffmetadata,mov,mp4,flv,mp3,matroska,image2,ass' \
-            --enable-muxer='mp4,ipod,flv,mp3,flac,eac3,matroska' \
-            --enable-decoder='h264,hevc,av1,aac,flac,eac3,ac3,mjpeg,png,webp,ass' \
-            --enable-encoder='libmp3lame,flac,mjpeg,png,ass' \
-            --enable-parser='mjpeg,h264,hevc,av1,aac,flac,ac3,eac3' \
-            --enable-bsf=h264_mp4toannexb \
-            --enable-swscale \
-            --enable-filter='scale,format,null,copy,aresample,aformat,anull' \
-            --enable-static \
-            --enable-ffmpeg \
-            --enable-protocol='file,concat,pipe' \
-            --enable-zlib \
-            --enable-libmp3lame \
-            --enable-gpl \
-            --extra-ldflags="-L/usr/local/opt/lame-3.100/lib" \
-            --extra-cflags="-I/usr/local/opt/lame-3.100/include" \
-
-          make -j$(sysctl -n hw.ncpu)
-          sudo make install
-
-      - name: verify ffmpeg
-        run: |
-          /usr/local/opt/ffmpeg/bin/ffmpeg -version
-
-          # configure 遇到不存在的组件名只给一行 WARNING 并继续，产物里就悄悄少了这个组件
-          # （曾把 m4a 当成封装器名，实际 .m4a 对应的是 ipod）。这里按 Bili23 实际依赖的
-          # 封装器逐个确认，缺一个就让构建失败
-          muxers=$(/usr/local/opt/ffmpeg/bin/ffmpeg -hide_banner -muxers | awk '{print $2}')
-
-          for muxer in mp4 ipod flv mp3 flac eac3 matroska; do
-            echo "$muxers" | grep -qx "$muxer" || { echo "缺少封装器: $muxer"; exit 1; }
-          done
-
-      - name: upload ffmpeg
-        uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
-          name: ffmpeg-artifact-${{ matrix.arch }}
-          path: /usr/local/opt/ffmpeg
+          name: ffmpeg-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
 
-  windows-build:
-    # 在 Linux 上用 mingw-w64 交叉编译。本地 MSYS2 的 bash/make 走 Cygwin 的 fork 模拟，
-    # configure 要起几千个小进程，慢的是这一层而不是 gcc；换到 Linux 上同一套 GCC 工具链
-    # 产物一致，速度快得多
-    runs-on: ubuntu-latest
-
-    env:
-      HOST: x86_64-w64-mingw32
+  test:
+    # 在能运行产物的系统上实际运行。Windows 产物是交叉编译的，在这里第一次真正跑起来
+    needs: [build, fixtures]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            os: windows-2025
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+          - target: aarch64-apple-darwin
+            os: macos-15
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - uses: actions/checkout@v6
 
-      - name: install toolchain
-        run: |
-          # libz-mingw-w64-dev 提供交叉编译用的静态 zlib，PNG 编解码（封面嵌入）依赖它
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mingw-w64 libz-mingw-w64-dev nasm make
-
-          ${HOST}-gcc --version | head -1
-
-      - name: build libmp3lame
-        run: |
-          tar -xzf lame-3.100.tar.gz
-          cd lame-3.100
-
-          OPT_CFLAGS="-O3 -fomit-frame-pointer -pipe"
-
-          ./configure \
-            --host=${HOST} \
-            --prefix=/opt/lame-3.100 \
-            --disable-shared \
-            --disable-frontend \
-            --enable-static \
-            CFLAGS="${OPT_CFLAGS}"
-
-          grep -m1 '^CFLAGS' libmp3lame/Makefile
-
-          make -j$(nproc)
-          sudo make install
-
-      - name: build ffmpeg
-        run: |
-          wget https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz
-
-          tar -xf ffmpeg-9.0.1.tar.xz
-          cd ffmpeg-9.0.1
-
-          ./configure \
-            --cross-prefix=${HOST}- \
-            --arch=x86_64 \
-            --target-os=mingw32 \
-            --prefix=/opt/ffmpeg \
-            --disable-doc \
-            --disable-shared \
-            --disable-everything \
-            --disable-programs \
-            --disable-network \
-            --disable-avdevice \
-            --disable-autodetect \
-            --disable-avx512 \
-            --enable-demuxer='concat,ffmetadata,mov,mp4,flv,mp3,matroska,image2,ass' \
-            --enable-muxer='mp4,ipod,flv,mp3,flac,eac3,matroska' \
-            --enable-decoder='h264,hevc,av1,aac,flac,eac3,ac3,mjpeg,png,webp,ass' \
-            --enable-encoder='libmp3lame,flac,mjpeg,png,ass' \
-            --enable-parser='mjpeg,h264,hevc,av1,aac,flac,ac3,eac3' \
-            --enable-bsf=h264_mp4toannexb \
-            --enable-swscale \
-            --enable-filter='scale,format,null,copy,aresample,aformat,anull' \
-            --enable-static \
-            --enable-ffmpeg \
-            --enable-protocol='file,concat,pipe' \
-            --enable-zlib \
-            --enable-libmp3lame \
-            --enable-gpl \
-            --extra-ldflags='-static -static-libgcc' \
-            --extra-ldflags="-L/opt/lame-3.100/lib" \
-            --extra-cflags="-I/opt/lame-3.100/include"
-
-          make -j$(nproc)
-          sudo make install
-
-      - name: verify ffmpeg
-        run: |
-          # 产物是 .exe，Linux 上跑不起来，改为检查编译期的组件表：
-          # configure 遇到不存在的组件名只给一行 WARNING 并继续，产物里就悄悄少了这个组件
-          for muxer in mp4 ipod flv mp3 flac eac3 matroska; do
-            grep -q "^#define CONFIG_${muxer^^}_MUXER 1" ffmpeg-9.0.1/config_components.h || { echo "缺少封装器: $muxer"; exit 1; }
-          done
-
-          for component in PNG_ENCODER PNG_DECODER LIBMP3LAME_ENCODER; do
-            grep -q "^#define CONFIG_${component} 1" ffmpeg-9.0.1/config_components.h || { echo "缺少组件: $component"; exit 1; }
-          done
-
-          # 只允许依赖 Windows 自带的 DLL。漏了 -static 时会冒出 libgcc_s_seh-1.dll、
-          # libwinpthread-1.dll 之类，用户机器上没有，FFmpeg 直接起不来
-          dlls=$(${HOST}-objdump -p /opt/ffmpeg/bin/ffmpeg.exe | awk '/DLL Name/ {print $3}')
-          echo "$dlls"
-
-          if echo "$dlls" | grep -iE '^(lib.*|zlib1)\.dll$'; then
-            echo "存在非系统 DLL 依赖"
-            exit 1
-          fi
-
-      - name: upload ffmpeg
-        uses: actions/upload-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
-          name: ffmpeg-artifact-windows-x86_64
-          path: /opt/ffmpeg
+          name: ffmpeg-${{ matrix.target }}
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: fixtures
+          path: fixtures
+
+      - name: unpack release archive
+        run: |
+          # 测的是 Release 中的归档本身，而不是构建目录里的文件
+          mkdir -p unpacked
+          if [ -f dist/ffmpeg-${{ matrix.target }}.zip ]; then
+            unzip -q dist/ffmpeg-${{ matrix.target }}.zip -d unpacked \
+              || 7z x -y -ounpacked dist/ffmpeg-${{ matrix.target }}.zip
+          else
+            tar -xJf dist/ffmpeg-${{ matrix.target }}.tar.xz -C unpacked
+          fi
+          ls -l unpacked/ffmpeg-${{ matrix.target }}
+
+      - name: ensure jq
+        run: |
+          if ! command -v jq >/dev/null; then
+            case "$RUNNER_OS" in
+              Linux) sudo apt-get update && sudo apt-get install -y jq ;;
+              macOS) brew install jq ;;
+              Windows) choco install -y jq ;;
+            esac
+          fi
+          jq --version
+
+      - name: runtime checks and smoke test
+        run: ./scripts/smoke.sh unpacked/ffmpeg-${{ matrix.target }} fixtures
+
+  release:
+    needs: [sources, build, test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: check tag
+        if: env.RELEASE_TAG != ''
+        run: |
+          . config/versions.env
+          # tag 格式：v<FFmpeg 版本>-<构建序号>，例如 v9.0.1-1
+          echo "$RELEASE_TAG" | grep -Eq "^v${FFMPEG_VERSION//./\\.}-[0-9]+$" \
+            || { echo "tag $RELEASE_TAG 与 FFmpeg 版本 $FFMPEG_VERSION 不符，应为 v$FFMPEG_VERSION-<序号>"; exit 1; }
+
+      - name: assemble release
+        run: ./scripts/assemble-release.sh artifacts release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-preview
+          path: release/
+          if-no-files-found: error
+
+      - name: create draft release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          gh release create "$RELEASE_TAG" --draft --verify-tag \
+            --title "FFmpeg ${RELEASE_TAG#v}" --notes-file NOTES.md \
+            $(ls | grep -v '^NOTES.md$')

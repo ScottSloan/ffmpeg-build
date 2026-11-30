@@ -21,7 +21,7 @@
 --enable-muxer=mp4,ipod,flv,mp3,flac,eac3,matroska
 --enable-decoder=h264,hevc,av1,aac,flac,eac3,ac3,mjpeg,png,webp,ass
 --enable-encoder=libmp3lame,flac,mjpeg,png,ass
---enable-parser=mjpeg,h264,hevc,av1,aac,flac,ac3,eac3
+--enable-parser=mjpeg,h264,hevc,av1,aac,flac,ac3
 --enable-bsf=h264_mp4toannexb
 --enable-filter=scale,format,null,copy,aresample,aformat,anull
 --enable-protocol=file,concat,pipe

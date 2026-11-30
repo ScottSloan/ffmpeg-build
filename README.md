@@ -25,7 +25,7 @@
 | 复用器 | mp4、ipod、flv、mp3、flac、eac3、matroska |
 | 解码器 | h264、hevc、av1、aac、flac、eac3、ac3、mjpeg、png、webp、ass |
 | 编码器 | libmp3lame、flac、mjpeg、png、ass |
-| 解析器 | mjpeg、h264、hevc、av1、aac、flac、ac3、eac3 |
+| 解析器 | mjpeg、h264、hevc、av1、aac、flac、ac3（含 E-AC-3） |
 | 比特流过滤器 | h264_mp4toannexb |
 | 滤镜 | scale、format、null、copy、aresample、aformat、anull |
 | 协议 | file、concat、pipe |
@@ -122,7 +122,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ## 修改组件与升级
 
-- **增删组件**：修改 `config/configure.args`。如果这是 Bili23 必须用到的组件，同时加入 `components.txt`。组件名不一定等于文件扩展名：例如 `.m4a` 对应的复用器是 `ipod`，`.ec3` 对应的是 `eac3`，MP4 的解复用器叫 `mov`。可以在 FFmpeg 源码目录中用 `./configure --list-demuxers` 查询，muxers、decoders、encoders、filters、protocols 同理。
+- **增删组件**：修改 `config/configure.args`。如果这是 Bili23 必须用到的组件，同时加入 `components.txt`。组件名不一定等于文件扩展名：例如 `.m4a` 对应的复用器是 `ipod`，`.ec3` 对应的是 `eac3`，MP4 的解复用器叫 `mov`，E-AC-3 由 `ac3` 解析器处理。可以在 FFmpeg 源码目录中用 `./configure --list-demuxers` 查询，muxers、decoders、encoders、filters、protocols 同理。
 - **升级 FFmpeg、LAME 或 zlib**：修改 `config/versions.env` 中的版本号和 SHA-256。FFmpeg 的 SHA-256 要在验签通过之后再填写：先把 `FFMPEG_SHA256` 改成新包的值，运行 `./scripts/fetch-sources.sh`，GPG 验签和 SHA-256 比对都通过才算完成。
 - **发布**：合并到 `main` 后推送新 tag，检查草稿 Release 无误后手动发布。
 

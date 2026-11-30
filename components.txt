@@ -10,7 +10,7 @@ demuxer  mov flv concat ffmetadata image2 ass mp3 matroska
 muxer    mp4 ipod matroska flv mp3 flac eac3
 decoder  h264 hevc av1 aac flac ac3 eac3 mjpeg png webp ass
 encoder  png libmp3lame flac mjpeg ass
-parser   h264 hevc av1 aac flac ac3 eac3 mjpeg
+parser   h264 hevc av1 aac flac ac3 mjpeg
 bsf      h264_mp4toannexb
 filter   scale format aresample aformat null anull copy
 protocol file pipe concat

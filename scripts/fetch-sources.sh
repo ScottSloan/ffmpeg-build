@@ -24,10 +24,37 @@ fetch() {
     mv "$out.part" "$out"
 }
 
+# fetch_pinned <输出文件> <固定 SHA-256> <地址...>：按顺序尝试各地址，只接受校验值一致的文件。
+# 地址之间是镜像关系，校验值固定，多一个地址不会放松校验。不一致时打印大小与类型，方便排查
+fetch_pinned() {
+    local out=$1 sha=$2 url actual
+    shift 2
+    if [ -f "$out" ]; then
+        log "已存在 $(basename "$out")，跳过下载"
+        return
+    fi
+    for url in "$@"; do
+        log "下载 $url"
+        if ! curl -fsSL --retry 3 --retry-delay 5 -o "$out.part" "$url"; then
+            log "下载失败：$url"
+            continue
+        fi
+        actual=$(sha256_of "$out.part")
+        if [ "$actual" = "$sha" ]; then
+            mv "$out.part" "$out"
+            return
+        fi
+        log "校验值不符：$url 返回 $(wc -c < "$out.part" | tr -d ' ') 字节，$(file -b "$out.part" 2>/dev/null | cut -c1-80)，SHA-256 $actual"
+        rm -f "$out.part"
+    done
+    die "$(basename "$out")：所有地址都没有拿到 SHA-256 为 $sha 的文件"
+}
+
 ffmpeg_tar="$DEST/ffmpeg-$FFMPEG_VERSION.tar.xz"
 fetch "$FFMPEG_URL" "$ffmpeg_tar"
 fetch "$FFMPEG_URL.asc" "$ffmpeg_tar.asc"
-fetch "$ZLIB_URL" "$DEST/zlib-$ZLIB_VERSION.tar.gz"
+# shellcheck disable=SC2086 # ZLIB_URLS 是空格分隔的地址列表
+fetch_pinned "$DEST/zlib-$ZLIB_VERSION.tar.gz" "$ZLIB_SHA256" $ZLIB_URLS
 cp -f "$ROOT/lame-$LAME_VERSION.tar.gz" "$DEST/"
 
 # GPG：在临时 GNUPGHOME 中只导入入库的公钥，不受本机钥匙串影响

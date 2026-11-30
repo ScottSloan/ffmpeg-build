@@ -21,7 +21,7 @@
 
 | 组件 | 启用项 |
 | --- | --- |
-| 解复用器 | concat、ffmetadata、mov（含 mp4 / m4a）、flv、mp3、matroska、image2、ass |
+| 解复用器 | concat、ffmetadata、mov（含 mp4 / m4a）、flv、mp3、flac、eac3、matroska、image2、ass |
 | 复用器 | mp4、ipod、flv、mp3、flac、eac3、matroska |
 | 解码器 | h264、hevc、av1、aac、flac、eac3、ac3、mjpeg、png、webp、ass |
 | 编码器 | libmp3lame、flac、mjpeg、png、ass |

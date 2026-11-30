@@ -1,0 +1,16 @@
+# 必需组件清单：Bili23 2.x / 3.x 实际用到的 FFmpeg 组件，verify 逐项检查。
+# 3.x 的依据是 crates/media/src/ffmpeg.rs 构造的 argv（合并、封面、字幕、章节、FLV 分段、
+# m4a 转 mp3、音频重封装）以及 tests/ffmpeg_products.rs 的场景。
+#
+# 格式：<类别> <名字> [<名字> ...]
+# 类别：demuxer muxer decoder encoder parser bsf filter protocol
+# parser 没有运行期的列表命令，只在编译期检查。
+
+demuxer  mov flv concat ffmetadata image2 ass mp3 matroska
+muxer    mp4 ipod matroska flv mp3 flac eac3
+decoder  h264 hevc av1 aac flac ac3 eac3 mjpeg png webp ass
+encoder  png libmp3lame flac mjpeg ass
+parser   h264 hevc av1 aac flac ac3 eac3 mjpeg
+bsf      h264_mp4toannexb
+filter   scale format aresample aformat null anull copy
+protocol file pipe concat

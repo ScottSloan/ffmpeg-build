@@ -1,0 +1,4 @@
+# 脚本在 Linux / macOS / 容器里执行，签出时一律保持 LF
+* text=auto eol=lf
+*.tar.gz binary
+*.tar.xz binary

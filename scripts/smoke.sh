@@ -155,12 +155,15 @@ extras() {
             lang=${s%%|*}; def=${s#*|}
             add_input "$file"
             PARAMS+=(-map "$IDX:s:0")
-            if [ -n "$title" ]; then PARAMS+=("-metadata:s:s:$i" "title=$title"); fi
+            if [ -n "$title" ]; then
+                if [ "$mkv" = 1 ]; then PARAMS+=("-metadata:s:s:$i" "title=$title")
+                else PARAMS+=("-metadata:s:s:$i" "handler_name=$title"); fi
+            fi
             if [ -n "$lang" ]; then PARAMS+=("-metadata:s:s:$i" "language=$lang"); fi
             if [ "$def" = 1 ]; then PARAMS+=("-disposition:s:$i" default); else PARAMS+=("-disposition:s:$i" 0); fi
             i=$((i + 1))
         done
-        PARAMS+=(-c:s copy)
+        if [ "$mkv" = 1 ]; then PARAMS+=(-c:s copy); else PARAMS+=(-c:s mov_text); fi
     fi
     if [ -n "$CHAPTER" ]; then
         add_input "$CHAPTER" -f ffmetadata
@@ -242,6 +245,11 @@ expect cover_png_mkv out/c.mkv "$(mkv_cover_ok image/png cover.png)"
 
 reset_cmd; SUBS=("$SUB_ZH" "$SUB_DM"); merge_video_audio v_avc.m4s a_aac.m4s out/s.mkv 0
 expect subtitles_mkv out/s.mkv "$subs_ok"
+
+reset_cmd; SUBS=("$SUB_ZH"); merge_video_audio v_avc.m4s a_aac.m4s out/s.mp4 0
+expect subtitles_mp4 out/s.mp4 '([.streams[] | select(.codec_type == "subtitle")] | length == 1
+    and .[0].codec_name == "mov_text" and .[0].tags.language == "chi"
+    and .[0].tags.handler_name == "中文" and .[0].disposition.default == 1)'
 
 reset_cmd; CHAPTER=chapter.txt; merge_video_audio v_avc.m4s a_aac.m4s out/ch.mp4 0
 expect chapters_mp4 out/ch.mp4 "$chapters_ok"

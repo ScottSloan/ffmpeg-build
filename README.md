@@ -24,7 +24,7 @@
 | 解复用器 | concat、ffmetadata、mov（含 mp4 / m4a）、flv、mp3、flac、eac3、matroska、image2、ass |
 | 复用器 | mp4、ipod、flv、mp3、flac、eac3、matroska |
 | 解码器 | h264、hevc、av1、aac、flac、eac3、ac3、mjpeg、png、webp、ass |
-| 编码器 | libmp3lame、flac、mjpeg、png、ass |
+| 编码器 | libmp3lame、flac、mjpeg、png、ass、mov_text（configure 名为 `movtext`） |
 | 解析器 | mjpeg、h264、hevc、av1、aac、flac、ac3（含 E-AC-3） |
 | 比特流过滤器 | h264_mp4toannexb |
 | 滤镜 | scale、format、null、copy、aresample、aformat、anull |
@@ -93,7 +93,7 @@ sha256sum -c SHA256SUMS --ignore-missing
    - 版本号、configure 参数、二进制的 SHA-256 与 `BUILDINFO.json` 一致。
    - `ffmpeg -L` 显示 GPL 第 2 版或更新版本。
    - 运行期的组件列表包含 `components.txt` 中的全部组件。
-   - 照搬 Bili23 3.x 构造的命令执行一遍：合并音视频（AVC / HEVC，AAC / FLAC / E-AC-3）、MP4 与 MKV 的封面、ASS 字幕轨、章节、FLV 分段拼接、m4a 转 mp3、音频重封装。产物用本次构建的 `ffprobe -print_format json` 读取并检查。其中一个用例的文件名是中文。
+   - 照搬 Bili23 3.x 构造的命令执行一遍，覆盖合并音视频（AVC / HEVC，AAC / FLAC / E-AC-3）、MP4 与 MKV 的封面、MP4 的 mov_text 字幕轨、MKV 的 ASS 字幕轨、章节、FLV 分段拼接、m4a 转 mp3、音频重封装。产物用本次构建的 `ffprobe -print_format json` 读取并检查。其中一个用例的文件名是中文。
    - 测试输入由 [`scripts/make-fixtures.sh`](scripts/make-fixtures.sh) 用 Ubuntu 自带的完整版 ffmpeg 生成，与被测产物无关。
 
 ## 本地编译

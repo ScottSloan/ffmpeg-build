@@ -18,8 +18,10 @@ CONFIG_H=$FF/config.h
 
 failed=0
 check_component() { # <类别> <名字> <来源>
-    local macro
-    macro="CONFIG_$(upper "$2")_$(upper "$1")"
+    local macro name=$2
+    # FFmpeg 运行时叫 mov_text，configure 和 config_components.h 使用 movtext。
+    if [ "$1" = encoder ] && [ "$name" = mov_text ]; then name=movtext; fi
+    macro="CONFIG_$(upper "$name")_$(upper "$1")"
     if ! grep -q "^#define $macro 1\$" "$COMPONENTS_H"; then
         echo "缺少组件: $1 $2（$3）"
         failed=1
